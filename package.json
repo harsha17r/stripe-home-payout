@@ -1,0 +1,23 @@
+{
+  "name": "stripe-home-payout",
+  "version": "1.0.0",
+  "description": "Payout state list + Stripe test-mode cases for Maria's bakery Home",
+  "scripts": {
+    "cases": "node --env-file=.env scripts/create-cases.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/harsha17r/stripe-home-payout.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/harsha17r/stripe-home-payout/issues"
+  },
+  "homepage": "https://github.com/harsha17r/stripe-home-payout#readme",
+  "dependencies": {
+    "stripe": "^23.2.0"
+  }
+}

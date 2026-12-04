@@ -1,0 +1,105 @@
+{
+  "generated": "2026-12-04",
+  "mode": "test",
+  "account": "Maria Bakery sandbox",
+  "states": [
+    {
+      "id": "on_its_way",
+      "name": "Payout on its way",
+      "stripe_case": {
+        "charge_id": "ch_3Uj1Sb1olsX2eVSW152NYFVa",
+        "payout_id": "po_1Uj1Sf1olsX2eVSWn0oepd7l",
+        "amount": 11622,
+        "status_at_creation": "pending",
+        "status_now": "paid",
+        "arrival_date": 1796342400
+      },
+      "home_message": "Your {amount} is on its way to your bank. It should arrive by {arrival date}.",
+      "placeholders": {
+        "amount": "payout.amount",
+        "arrival date": "payout.arrival_date"
+      },
+      "example": "Your $116.22 is on its way to your bank. It should arrive by Friday, Dec 4."
+    },
+    {
+      "id": "pending",
+      "name": "Money pending",
+      "stripe_case": {
+        "charge_id": "ch_3Uj1SF1olsX2eVSW0OSjZMWg",
+        "amount": 8500,
+        "net": 8223,
+        "balance_status": "pending",
+        "available_on": 1796947200
+      },
+      "home_message": "{pending amount} is pending. It becomes available on {available date}.",
+      "placeholders": {
+        "pending amount": "balance.pending[0].amount",
+        "available date": "balance_transaction.available_on"
+      },
+      "example": "$85.00 is pending. It becomes available on Friday, Dec 11."
+    },
+    {
+      "id": "nothing_scheduled",
+      "name": "Nothing scheduled",
+      "stripe_case": {
+        "derived_from": "schedule + the objects above (no extra Stripe object)",
+        "payout_schedule": {
+          "delay_days": 2,
+          "interval": "daily"
+        },
+        "reasons_seen": {
+          "pending": {
+            "pending_amount": 8500,
+            "available_on": 1796947200
+          },
+          "canceled": {
+            "source": "Maria CSV: 4 \"payout_cancel\" rows (Sep 22, Oct 14, Oct 16, Oct 17 2026). Test mode pays out too fast to cancel."
+          },
+          "between_payouts": {
+            "note": "daily schedule with a 2-day delay, next payout date comes from Stripe"
+          }
+        }
+      },
+      "home_message": "Nothing is scheduled right now. {reason}",
+      "reasons": [
+        {
+          "id": "between_payouts",
+          "text": "Your next payout is {next payout date}."
+        },
+        {
+          "id": "pending",
+          "text": "{pending amount} is still pending until {available date}."
+        },
+        {
+          "id": "canceled",
+          "text": "Your last payout was canceled. The money is back in your balance."
+        }
+      ],
+      "placeholders": {
+        "reason": "one of reasons[].text",
+        "next payout date": "next payout from payout schedule"
+      }
+    },
+    {
+      "id": "below_zero",
+      "name": "Below zero after a refund",
+      "stripe_case": {
+        "charge_id": "ch_3Uj1Sg1olsX2eVSW0gL6YFxx",
+        "payout_id": "po_1Uj1Sj1olsX2eVSWwxRROd5s",
+        "cancel_attempt": {
+          "failed": "Payouts can only be canceled while they are pending."
+        },
+        "canceled_payout_source": "Maria CSV: 4 \"payout_cancel\" rows (Sep 22, Oct 14, Oct 16, Oct 17 2026). Test mode pays out too fast to cancel.",
+        "refund_id": "re_3Uj1Sg1olsX2eVSW0Hu4lbtm",
+        "refund_amount": 20000,
+        "available_balance": -20000,
+        "went_below_zero": true
+      },
+      "home_message": "Your payout was canceled because a refund put you {amount owed} below zero. New sales cover it first, then payouts resume.",
+      "placeholders": {
+        "amount owed": "abs(balance.available[0].amount) when negative"
+      },
+      "example": "Your payout was canceled because a refund put you $200.00 below zero. New sales cover it first, then payouts resume."
+    }
+  ]
+}
