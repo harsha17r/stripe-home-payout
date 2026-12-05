@@ -22,10 +22,10 @@ Build Maria's Stripe **test-mode** payout cases and write the payout state list 
 ## Create these 4 cases
 | id | Case to create in Stripe test mode |
 |---|---|
-| `on_its_way` | Add available money, then create a payout. Status should be pending or in transit, with an arrival date. |
-| `pending` | Charge a card whose money is not available yet. Balance shows a pending amount and an available-on date. |
-| `nothing_scheduled` | Account state with no payout upcoming. Record WHY: between payouts, money pending, or last payout canceled. |
-| `below_zero` | Charge $200 (available), pay it all out, then refund the charge so the balance goes negative. Also create a payout and cancel it, so there is a canceled payout. |
+| `payout_scheduled` | Add available money, then create a payout. Status should be pending or in transit, with an arrival date. |
+| `pending_only` | Charge a card whose money is not available yet. Balance shows a pending amount and an available-on date. |
+| `no_payout` | Account state with no payout upcoming. Record WHY: between payouts, money pending, or last payout canceled. |
+| `negative_after_refund` | Charge $200 (available), pay it all out, then refund the charge so the balance goes negative. Also create a payout and cancel it, so there is a canceled payout. |
 
 ## Write the state list: `payout-states.json`
 One entry per state, with:
@@ -35,13 +35,13 @@ One entry per state, with:
 - `placeholders`: each `{placeholder}` and the Stripe field it comes from
 
 ### Messages (use word for word)
-- `on_its_way`: "Your {amount} is on its way to your bank. It should arrive by {arrival date}."
-- `pending`: "{pending amount} is pending. It becomes available on {available date}."
-- `nothing_scheduled`: "Nothing is scheduled right now. {reason}" where {reason} is one of:
+- `payout_scheduled`: "Your {amount} is on its way to your bank. It should arrive by {arrival date}."
+- `pending_only`: "{pending amount} is pending. It becomes available on {available date}."
+- `no_payout`: "Nothing is scheduled right now. {reason}" where {reason} is one of:
   - "Your next payout is {next payout date}."
   - "{pending amount} is still pending until {available date}."
   - "Your last payout was canceled. The money is back in your balance."
-- `below_zero`: "Your payout was canceled because a refund put you {amount owed} below zero. New sales cover it first, then payouts resume."
+- `negative_after_refund`: "Your payout was canceled because a refund put you {amount owed} below zero. New sales cover it first, then payouts resume."
 
 ## Finish by
 1. Print a table: state, object ids, balance numbers.

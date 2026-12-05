@@ -4,7 +4,7 @@
   "account": "Maria Bakery sandbox",
   "states": [
     {
-      "id": "on_its_way",
+      "id": "payout_scheduled",
       "name": "Payout on its way",
       "stripe_case": {
         "charge_id": "ch_3Uj1Sb1olsX2eVSW152NYFVa",
@@ -12,7 +12,8 @@
         "amount": 11622,
         "status_at_creation": "pending",
         "status_now": "paid",
-        "arrival_date": 1796342400
+        "arrival_date": 1796342400,
+        "stripe_metadata_state": "on_its_way"
       },
       "home_message": "Your {amount} is on its way to your bank. It should arrive by {arrival date}.",
       "placeholders": {
@@ -22,14 +23,15 @@
       "example": "Your $116.22 is on its way to your bank. It should arrive by Friday, Dec 4."
     },
     {
-      "id": "pending",
+      "id": "pending_only",
       "name": "Money pending",
       "stripe_case": {
         "charge_id": "ch_3Uj1SF1olsX2eVSW0OSjZMWg",
         "amount": 8500,
         "net": 8223,
         "balance_status": "pending",
-        "available_on": 1796947200
+        "available_on": 1796947200,
+        "stripe_metadata_state": "pending"
       },
       "home_message": "{pending amount} is pending. It becomes available on {available date}.",
       "placeholders": {
@@ -39,7 +41,7 @@
       "example": "$85.00 is pending. It becomes available on Friday, Dec 11."
     },
     {
-      "id": "nothing_scheduled",
+      "id": "no_payout",
       "name": "Nothing scheduled",
       "stripe_case": {
         "derived_from": "schedule + the objects above (no extra Stripe object)",
@@ -58,7 +60,8 @@
           "between_payouts": {
             "note": "daily schedule with a 2-day delay, next payout date comes from Stripe"
           }
-        }
+        },
+        "stripe_metadata_state": "nothing_scheduled"
       },
       "home_message": "Nothing is scheduled right now. {reason}",
       "reasons": [
@@ -81,7 +84,7 @@
       }
     },
     {
-      "id": "below_zero",
+      "id": "negative_after_refund",
       "name": "Below zero after a refund",
       "stripe_case": {
         "charge_id": "ch_3Uj1Sg1olsX2eVSW0gL6YFxx",
@@ -93,7 +96,8 @@
         "refund_id": "re_3Uj1Sg1olsX2eVSW0Hu4lbtm",
         "refund_amount": 20000,
         "available_balance": -20000,
-        "went_below_zero": true
+        "went_below_zero": true,
+        "stripe_metadata_state": "below_zero"
       },
       "home_message": "Your payout was canceled because a refund put you {amount owed} below zero. New sales cover it first, then payouts resume.",
       "placeholders": {

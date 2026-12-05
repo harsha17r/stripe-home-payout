@@ -9,7 +9,7 @@ if (!key.startsWith('sk_test_')) {
   process.exit(1);
 }
 const stripe = new Stripe(key);
-const V = 'v1'; // bump to create fresh objects (idempotency keys last 24h)
+const V = 'v2'; // bump to create fresh objects (idempotency keys last 24h)
 const usd = (c) => `$${(c / 100).toFixed(2)}`;
 const day = (unix) =>
   new Date(unix * 1000).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'UTC' });
@@ -47,9 +47,9 @@ async function charge(state, amount, description, method) {
 const report = [];
 const states = {};
 
-// 1) pending: money Stripe is still holding
-const p = await charge('pending', 8500, 'Wedding cake deposit', 'pm_card_visa');
-states.pending = {
+// 1) pending_only: money Stripe is still holding
+const p = await charge('pending_only', 8500, 'Wedding cake deposit', 'pm_card_visa');
+states.pending_only = {
   charge_id: p.charge.id,
   amount: p.bt.amount,
   net: p.bt.net,
@@ -57,14 +57,14 @@ states.pending = {
   available_on: p.bt.available_on,
 };
 
-// 2) on_its_way: available money, then a payout
-const w = await charge('on_its_way', 12000, 'Birthday cake pickup', 'pm_card_bypassPending');
+// 2) payout_scheduled: available money, then a payout
+const w = await charge('payout_scheduled', 12000, 'Birthday cake pickup', 'pm_card_bypassPending');
 const wp = await stripe.payouts.create(
-  { amount: w.bt.net, currency: 'usd', description: 'Payout: on its way', metadata: { state: 'on_its_way' } },
-  { idempotencyKey: `${V}-on_its_way-payout` },
+  { amount: w.bt.net, currency: 'usd', description: 'Payout: on its way', metadata: { state: 'payout_scheduled' } },
+  { idempotencyKey: `${V}-payout_scheduled-payout` },
 );
 const wpNow = await stripe.payouts.retrieve(wp.id);
-states.on_its_way = {
+states.payout_scheduled = {
   charge_id: w.charge.id,
   payout_id: wp.id,
   amount: wp.amount,
@@ -73,13 +73,13 @@ states.on_its_way = {
   arrival_date: wp.arrival_date,
 };
 if (wpNow.status !== wp.status)
-  report.push(`on_its_way payout went ${wp.status} -> ${wpNow.status} within seconds (test mode settles instantly).`);
+  report.push(`payout_scheduled payout went ${wp.status} -> ${wpNow.status} within seconds (test mode settles instantly).`);
 
-// 3) below_zero: catering charge, pay it out, try to cancel, then refund it
-const c = await charge('below_zero', 20000, 'Catering order - office breakfast', 'pm_card_bypassPending');
+// 3) negative_after_refund: catering charge, pay it out, try to cancel, then refund it
+const c = await charge('negative_after_refund', 20000, 'Catering order - office breakfast', 'pm_card_bypassPending');
 const cancelMe = await stripe.payouts.create(
-  { amount: c.bt.net, currency: 'usd', description: 'Payout to cancel', metadata: { state: 'below_zero' } },
-  { idempotencyKey: `${V}-below_zero-payout-cancel` },
+  { amount: c.bt.net, currency: 'usd', description: 'Payout to cancel', metadata: { state: 'negative_after_refund' } },
+  { idempotencyKey: `${V}-negative_after_refund-payout-cancel` },
 );
 let canceled = null;
 let cancelError = null;
@@ -93,8 +93,8 @@ const cashOut = cancelMe; // the payout that actually went out
 let refund = null;
 try {
   refund = await stripe.refunds.create(
-    { charge: c.charge.id, reason: 'requested_by_customer', metadata: { state: 'below_zero' } },
-    { idempotencyKey: `${V}-below_zero-refund` },
+    { charge: c.charge.id, reason: 'requested_by_customer', metadata: { state: 'negative_after_refund' } },
+    { idempotencyKey: `${V}-negative_after_refund-refund` },
   );
 } catch (e) {
   report.push(`Refund failed: ${e.message}`);
@@ -102,7 +102,7 @@ try {
 const bal = await stripe.balance.retrieve();
 const available = bal.available[0].amount;
 const pendingNow = bal.pending[0].amount;
-states.below_zero = {
+states.negative_after_refund = {
   charge_id: c.charge.id,
   payout_id: cashOut.id,
   cancel_attempt: canceled ? { status: canceled.status } : { failed: cancelError },
@@ -115,13 +115,13 @@ states.below_zero = {
   went_below_zero: available < 0,
 };
 
-// 4) nothing_scheduled: no extra Stripe object, it is a snapshot with a reason
-states.nothing_scheduled = {
+// 4) no_payout: no extra Stripe object, it is a snapshot with a reason
+states.no_payout = {
   derived_from: 'schedule + the objects above (no extra Stripe object)',
   payout_schedule: acct.settings.payouts.schedule,
   reasons_seen: {
-    pending: { pending_amount: states.pending.amount, available_on: states.pending.available_on },
-    canceled: { source: states.below_zero.canceled_payout_source },
+    pending: { pending_amount: states.pending_only.amount, available_on: states.pending_only.available_on },
+    canceled: { source: states.negative_after_refund.canceled_payout_source },
     between_payouts: { note: 'daily schedule with a 2-day delay, next payout date comes from Stripe' },
   },
 };
@@ -133,25 +133,25 @@ const out = {
   account: 'Maria Bakery sandbox',
   states: [
     {
-      id: 'on_its_way',
+      id: 'payout_scheduled',
       name: 'Payout on its way',
-      stripe_case: states.on_its_way,
+      stripe_case: states.payout_scheduled,
       home_message: 'Your {amount} is on its way to your bank. It should arrive by {arrival date}.',
       placeholders: { amount: 'payout.amount', 'arrival date': 'payout.arrival_date' },
       example: `Your ${usd(wp.amount)} is on its way to your bank. It should arrive by ${day(wp.arrival_date)}.`,
     },
     {
-      id: 'pending',
+      id: 'pending_only',
       name: 'Money pending',
-      stripe_case: states.pending,
+      stripe_case: states.pending_only,
       home_message: '{pending amount} is pending. It becomes available on {available date}.',
       placeholders: { 'pending amount': 'balance.pending[0].amount', 'available date': 'balance_transaction.available_on' },
-      example: `${usd(states.pending.amount)} is pending. It becomes available on ${day(states.pending.available_on)}.`,
+      example: `${usd(states.pending_only.amount)} is pending. It becomes available on ${day(states.pending_only.available_on)}.`,
     },
     {
-      id: 'nothing_scheduled',
+      id: 'no_payout',
       name: 'Nothing scheduled',
-      stripe_case: states.nothing_scheduled,
+      stripe_case: states.no_payout,
       home_message: 'Nothing is scheduled right now. {reason}',
       reasons: [
         { id: 'between_payouts', text: 'Your next payout is {next payout date}.' },
@@ -161,9 +161,9 @@ const out = {
       placeholders: { reason: 'one of reasons[].text', 'next payout date': 'next payout from payout schedule' },
     },
     {
-      id: 'below_zero',
+      id: 'negative_after_refund',
       name: 'Below zero after a refund',
-      stripe_case: states.below_zero,
+      stripe_case: states.negative_after_refund,
       home_message:
         'Your payout was canceled because a refund put you {amount owed} below zero. New sales cover it first, then payouts resume.',
       placeholders: { 'amount owed': 'abs(balance.available[0].amount) when negative' },
@@ -173,10 +173,10 @@ const out = {
 };
 writeFileSync('payout-states.json', JSON.stringify(out, null, 2) + '\n');
 
-console.log('State        | Objects');
-console.log(`pending      | ${states.pending.charge_id} (${states.pending.balance_status})`);
-console.log(`on_its_way   | ${wp.id} status=${wp.status} arrival=${day(wp.arrival_date)}`);
-console.log(`below_zero   | refund=${refund?.id} cancel=${canceled ? canceled.status : "failed"} available=${usd(available)}`);
-console.log(`balance      | available ${usd(available)}, pending ${usd(pendingNow)}`);
+console.log('State                 | Objects');
+console.log(`pending_only          | ${states.pending_only.charge_id} (${states.pending_only.balance_status})`);
+console.log(`payout_scheduled      | ${wp.id} status=${wp.status} arrival=${day(wp.arrival_date)}`);
+console.log(`negative_after_refund | refund=${refund?.id} cancel=${canceled ? canceled.status : "failed"} available=${usd(available)}`);
+console.log(`balance               | available ${usd(available)}, pending ${usd(pendingNow)}`);
 if (report.length) console.log('Problems:\n- ' + report.join('\n- '));
 console.log('Wrote payout-states.json');
